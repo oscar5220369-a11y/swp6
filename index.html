@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>台灣主要城市即時天氣看板</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+        body {
+            background-color: #f0f4f8;
+            color: #1e293b;
+            padding: 30px 20px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .container {
+            max-width: 1000px;
+            width: 100%;
+            margin: 0 auto;
+            flex: 1;
+        }
+        header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 28px;
+            background: #ffffff;
+            padding: 20px 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+        }
+        h1 {
+            font-size: 22px;
+            color: #0f172a;
+        }
+        .subtitle {
+            font-size: 13px;
+            color: #64748b;
+            margin-top: 4px;
+        }
+        .refresh-btn {
+            padding: 10px 18px;
+            background-color: #2563eb;
+            color: #ffffff;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .refresh-btn:hover {
+            background-color: #1d4ed8;
+        }
+        .refresh-btn:disabled {
+            background-color: #94a3b8;
+            cursor: not-allowed;
+        }
+
+        /* 狀態提示區塊 (載入中 / 錯誤) */
+        .status-box {
+            text-align: center;
+            padding: 50px 20px;
+            background: #ffffff;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+            margin-bottom: 20px;
+        }
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid #e2e8f0;
+            border-top-color: #2563eb;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .error-box {
+            border: 1px solid #fecaca;
+            background-color: #fef2f2;
+            color: #991b1b;
+        }
+        .error-box h3 {
+            margin-bottom: 8px;
+            font-size: 18px;
+        }
+        .retry-btn {
+            margin-top: 15px;
+            padding: 8px 16px;
+            background-color: #dc2626;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .retry-btn:hover {
+            background-color: #b91c1c;
+        }
+
+        /* 天氣卡片網格 */
+        .weather-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 20px;
+        }
+        .card {
+            background: #ffffff;
+            border-radius: 14px;
+            padding: 22px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+            transition: transform 0.2s, box-shadow 0.2s;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.08);
+        }
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        .city-name {
+            font-size: 20px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+        .weather-icon {
+            font-size: 32px;
+        }
+        .temp {
+            font-size: 36px;
+            font-weight: 800;
+            color: #2563eb;
+            margin-bottom: 6px;
+        }
+        .weather-desc {
+            font-size: 15px;
+            color: #475569;
+            font-weight: 500;
+            margin-bottom: 16px;
+        }
+        .card-footer {
+            border-top: 1px solid #f1f5f9;
+            padding-top: 12px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+            color: #64748b;
+        }
+
+        /* 資料來源標示 */
+        footer {
+            max-width: 1000px;
+            width: 100%;
+            margin: 35px auto 0;
+            padding-top: 18px;
+            border-top: 1px solid #cbd5e1;
+            text-align: center;
+            font-size: 13px;
+            color: #64748b;
+            line-height: 1.6;
+        }
+        footer a {
+            color: #2563eb;
+            text-decoration: none;
+        }
+        footer a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <div>
+            <h1>台灣主要城市即時天氣</h1>
+            <div class="subtitle" id="update-time">資料準備中...</div>
+        </div>
+        <button class="refresh-btn" id="refresh-btn">重新整理資料</button>
+    </header>
+
+    <!-- 狀態顯示區：載入中或錯誤訊息 -->
+    <div id="status-container"></div>
+
+    <!-- 天氣卡片顯示區 -->
+    <div class="weather-grid" id="weather-grid"></div>
+</div>
+
+<footer>
+    <strong>資料來源標示：</strong>本頁面氣象數據串接自開放氣象資料平台 <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo Weather Forecast API</a>（CC BY 4.0 授權）。<br>
+    數據每小時自動更新，僅供參考。
+</footer>
+
+<script>
+    const cities = [
+        { name: '台北市', lat: 25.0330, lon: 121.5654 },
+        { name: '新北市', lat: 25.0120, lon: 121.4657 },
+        { name: '桃園市', lat: 24.9936, lon: 121.3010 },
+        { name: '台中市', lat: 24.1477, lon: 120.6736 },
+        { name: '台南市', lat: 22.9999, lon: 120.2269 },
+        { name: '高雄市', lat: 22.6273, lon: 120.3014 },
+        { name: '花蓮縣', lat: 23.9872, lon: 121.6015 },
+        { name: '台東縣', lat: 22.7583, lon: 121.1444 }
+    ];
+
+    const statusContainer = document.getElementById('status-container');
+    const weatherGrid = document.getElementById('weather-grid');
+    const refreshBtn = document.getElementById('refresh-btn');
+    const updateTimeEl = document.getElementById('update-time');
+
+    // WMO 天氣代碼轉換為中文描述與圖示
+    function parseWeatherCode(code) {
+        if (code === 0) return { text: '晴朗無雲', icon: '☀️' };
+        if (code >= 1 && code <= 3) return { text: '多雲時晴', icon: '⛅' };
+        if (code >= 45 && code <= 48) return { text: '有霧', icon: '🌫️' };
+        if (code >= 51 && code <= 67) return { text: '陣雨 / 細雨', icon: '🌧️' };
+        if (code >= 71 && code <= 77) return { text: '降雪', icon: '❄️' };
+        if (code >= 80 && code <= 82) return { text: '局部驟雨', icon: '🌦️' };
+        if (code >= 95 && code <= 99) return { text: '雷陣雨', icon: '⛈️' };
+        return { text: '陰天', icon: '☁️' };
+    }
+
+    // 顯示載入中狀態
+    function showLoading() {
+        weatherGrid.innerHTML = '';
+        refreshBtn.disabled = true;
+        statusContainer.innerHTML = `
+            <div class="status-box">
+                <div class="spinner"></div>
+                <p>正在從 Open-Meteo 取得最新氣象資料，請稍候...</p>
+            </div>
+        `;
+    }
+
+    // 顯示錯誤提示
+    function showError(message) {
+        weatherGrid.innerHTML = '';
+        refreshBtn.disabled = false;
+        statusContainer.innerHTML = `
+            <div class="status-box error-box">
+                <h3>⚠️ 無法取得資料</h3>
+                <p>${message}</p>
+                <button class="retry-btn" onclick="fetchWeatherData()">重新嘗試連線</button>
+            </div>
+        `;
+    }
+
+    // 抓取 API 資料
+    async function fetchWeatherData() {
+        showLoading();
+
+        const lats = cities.map(c => c.lat).join(',');
+        const lons = cities.map(c => c.lon).join(',');
+        const apiUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&timezone=Asia%2FTaipei`;
+
+        try {
+            // 設定 8 秒逾時機制，避免來源伺服器無回應時無限期等待
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 8000);
+
+            const response = await fetch(apiUrl, { signal: controller.signal });
+            clearTimeout(timeoutId);
+
+            if (!response.ok) {
+                throw new Error(`API 伺服器回應異常 (HTTP 狀態碼: ${response.status})`);
+            }
+
+            const data = await response.json();
+
+            if (!Array.isArray(data) || data.length !== cities.length) {
+                throw new Error('回傳的資料格式不符預期');
+            }
+
+            renderCards(data);
+        } catch (error) {
+            if (error.name === 'AbortError') {
+                showError('連線逾時：資料來源伺服器回應過慢，請檢查網路或稍後再試。');
+            } else {
+                showError(`資料來源暫時無法存取或發生網路錯誤。（錯誤細節：${error.message}）`);
+            }
+        }
+    }
+
+    // 渲染天氣卡片
+    function renderCards(dataList) {
+        statusContainer.innerHTML = '';
+        refreshBtn.disabled = false;
+        weatherGrid.innerHTML = '';
+
+        const now = new Date();
+        updateTimeEl.textContent = `最後更新時間：${now.toLocaleString('zh-TW', { hour12: false })}`;
+
+        dataList.forEach((item, index) => {
+            const city = cities[index];
+            const current = item.current;
+            const weatherInfo = parseWeatherCode(current.weather_code);
+
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.innerHTML = `
+                <div>
+                    <div class="card-header">
+                        <span class="city-name">${city.name}</span>
+                        <span class="weather-icon">${weatherInfo.icon}</span>
+                    </div>
+                    <div class="temp">${Math.round(current.temperature_2m)}°C</div>
+                    <div class="weather-desc">${weatherInfo.text}</div>
+                </div>
+                <div class="card-footer">
+                    <span>💧 濕度 ${current.relative_humidity_2m}%</span>
+                    <span>💨 風速 ${current.wind_speed_10m} km/h</span>
+                </div>
+            `;
+            weatherGrid.appendChild(card);
+        });
+    }
+
+    refreshBtn.addEventListener('click', fetchWeatherData);
+
+    // 網頁載入後自動執行
+    fetchWeatherData();
+</script>
+
+</body>
+</html>
